@@ -1,30 +1,59 @@
 import 'package:flutter/material.dart';
 
-void main() {
-  runApp(SustainabilityApp());
+import 'alarms/alarm_scheduler.dart';
+import 'alarms/reminder_store.dart';
+import 'alarms/reminders_screen.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final store = ReminderStore();
+  await store.load();
+  runApp(SustainabilityApp(store: store));
 }
 
 class SustainabilityApp extends StatefulWidget {
+  const SustainabilityApp({super.key, required this.store});
+
+  final ReminderStore store;
+
   @override
   _SustainabilityAppState createState() => _SustainabilityAppState();
 }
 
 class _SustainabilityAppState extends State<SustainabilityApp> {
   int _selectedIndex = 0;
+  final _navigatorKey = GlobalKey<NavigatorState>();
+  late final AlarmScheduler _scheduler;
+  late final List<Widget> _pages;
 
-  final List<Widget> _pages = [
-    SustainabilityScreen(),
-    ProductListingScreen(),
-    ProfileScreen(), // Placeholder for the third tab
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _pages = [
+      SustainabilityScreen(),
+      ProductListingScreen(),
+      RemindersScreen(store: widget.store),
+      ProfileScreen(), // Placeholder for the profile tab
+    ];
+    _scheduler = AlarmScheduler(store: widget.store, navigatorKey: _navigatorKey)
+      ..start();
+  }
+
+  @override
+  void dispose() {
+    _scheduler.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       debugShowCheckedModeBanner: false,
       home: Scaffold(
         body: _pages[_selectedIndex],
         bottomNavigationBar: BottomNavigationBar(
+          type: BottomNavigationBarType.fixed,
           backgroundColor: Colors.black,
           currentIndex: _selectedIndex,
           selectedItemColor: Colors.white,
@@ -37,6 +66,7 @@ class _SustainabilityAppState extends State<SustainabilityApp> {
           items: const [
             BottomNavigationBarItem(icon: Icon(Icons.wb_sunny), label: ''),
             BottomNavigationBarItem(icon: Icon(Icons.home), label: ''),
+            BottomNavigationBarItem(icon: Icon(Icons.alarm), label: ''),
             BottomNavigationBarItem(icon: Icon(Icons.person), label: ''),
           ],
         ),

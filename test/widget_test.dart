@@ -1,30 +1,55 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
+import 'package:recyclar_app/alarms/reminder_store.dart';
+import 'package:recyclar_app/alarms/ringing_screen.dart';
 import 'package:recyclar_app/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  setUp(() => SharedPreferences.setMockInitialValues({}));
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  testWidgets('add a reminder from the alarm tab', (tester) async {
+    final store = ReminderStore();
+    await tester.pumpWidget(SustainabilityApp(store: store));
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.tap(find.byIcon(Icons.alarm));
+    await tester.pumpAndSettle();
+    expect(find.text('No reminders yet'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Add reminder'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const Key('title-field')), 'Water tomato beds');
+    await tester.tap(find.text('Mon'));
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Water tomato beds'), findsOneWidget);
+    expect(store.reminders.single.days, {DateTime.monday});
+
+    // Switch it off from the list.
+    await tester.tap(find.byType(Switch));
     await tester.pump();
+    expect(store.reminders.single.enabled, isFalse);
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  testWidgets('due reminder opens the ringing screen; snooze reschedules',
+      (tester) async {
+    var now = DateTime(2026, 12, 9, 8, 0);
+    final store = ReminderStore(clock: () => now);
+    final r = store.add(title: 'Harvest maize', hour: 8, minute: 1);
+    await tester.pumpWidget(SustainabilityApp(store: store));
+
+    now = DateTime(2026, 12, 9, 8, 1);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(RingingScreen), findsOneWidget);
+    expect(find.text('Harvest maize'), findsOneWidget);
+
+    await tester.tap(find.textContaining('Snooze'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(RingingScreen), findsNothing);
+    expect(store.byId(r.id)!.snoozedUntil, DateTime(2026, 12, 9, 8, 11));
   });
 }
